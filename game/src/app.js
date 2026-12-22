@@ -11,6 +11,18 @@ import {
   importDuelLogJson,
   duelLogFilename,
 } from "./bot-interface.js";
+import {
+  ANALYTICS_SEEDS,
+  computeEloRatings,
+  winRateMatrix,
+  computeStreaks,
+  ratingBand,
+  exportAnalyticsJson,
+} from "./analytics.js";
+import {
+  runTournament,
+  exportTournamentJson,
+} from "./tournament.js";
 
 // DOM element references
 const screenEl = document.querySelector("#screen");
@@ -37,6 +49,8 @@ const state = {
   leaderboard: null,
   compareCacheKey: "",
   comparison: null,
+  analyticsCacheKey: "",
+  analytics: null,
   logText: "",
   developerMessage: "",
   developerMessageKind: "",
@@ -782,6 +796,268 @@ function bindDuelControls() {
 }
 
 /**
+ * Computes or retrieves cached analytics and tournament simulation results.
+ * @returns {Object} Analytics object containing elo, matrix, streaks, and tournament.
+ */
+function getAnalytics() {
+  const key = state.bots.map((bot) => bot.id).join("|");
+  if (state.analyticsCacheKey !== key) {
+    const elo = computeEloRatings(state.bots, ANALYTICS_SEEDS);
+    const matrix = winRateMatrix(state.bots, ANALYTICS_SEEDS);
+    const streaks = computeStreaks(state.bots, ANALYTICS_SEEDS);
+    const tournament = runTournament(state.bots);
+    state.analytics = { elo, matrix, streaks, tournament };
+    state.analyticsCacheKey = key;
+  }
+  return state.analytics;
+}
+
+/**
+ * Downloads text content as a downloadable file via temporary object URL.
+ * @param {string} filename - Name of file to download
+ * @param {string} text - Text content
+ */
+function downloadText(filename, text) {
+  const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Renders a single cell in the win rate heatmap matrix.
+ * @param {Object|null} cell - Matrix cell object or null for diagonal
+ * @returns {string} HTML string for table cell
+ */
+function heatCell(cell) {
+  if (!cell) return `<td class="heat-diag">&mdash;</td>`;
+  const alpha = Math.max(0, Math.min(1, cell.winRate * 0.55)).toFixed(2);
+  const pct = formatNumber(cell.winRate * 100, 0) + "%";
+  const marginStr = (cell.averageMargin >= 0 ? "+" : "") + formatNumber(cell.averageMargin, 1);
+  const title = `W:${cell.wins} D:${cell.draws} L:${cell.losses} (Margin: ${marginStr})`;
+  return `<td style="background-color:rgba(46,204,113,${alpha})" title="${escapeHtml(title)}">${pct}</td>`;
+}
+
+/**
+ * Renders form pill badges for recent match results.
+ * @param {Array<string>} lastFive - Array of recent result strings ('W', 'D', 'L')
+ * @returns {string} HTML string of form pill spans
+ */
+function formPills(lastFive) {
+  if (!Array.isArray(lastFive)) return "";
+  return lastFive
+    .map((res) => {
+      const char = String(res).charAt(0).toUpperCase();
+      const cls = char === "W" ? "form-w" : char === "D" ? "form-d" : "form-l";
+      return `<span class="form-pill ${cls}">${escapeHtml(char)}</span>`;
+    })
+    .join("");
+}
+
+/**
+ * Renders a single tournament match card.
+ * @param {Object} match - Match object from tournament round
+ * @returns {string} HTML string for match card
+ */
+function matchCard(match) {
+  if (match.bye) {
+    return `<article class="match-card">
+      <div class="match-line match-winner">
+        <span class="bot-dot" style="--bot-color:var(--text-muted)"></span>
+        <strong>[${match.seed}] ${escapeHtml(match.nameA)}</strong>
+      </div>
+      <div class="match-line">
+        <span class="text-muted">Advances on a bye</span>
+      </div>
+      <div class="match-meta">Bye &bull; Winner: ${escapeHtml(match.winnerName)}</div>
+    </article>`;
+  }
+  const aWon = match.winnerName === match.nameA;
+  const bWon = match.winnerName === match.nameB;
+  return `<article class="match-card">
+    <div class="match-line ${aWon ? "match-winner" : ""}">
+      <span>[${match.seedA ?? "?"}] <strong>${escapeHtml(match.nameA)}</strong></span>
+      <span>${formatNumber(match.winsA)} wins (${formatNumber(match.totalScoreA)} pts)</span>
+    </div>
+    <div class="match-line ${bWon ? "match-winner" : ""}">
+      <span>[${match.seedB ?? "?"}] <strong>${escapeHtml(match.nameB)}</strong></span>
+      <span>${formatNumber(match.winsB)} wins (${formatNumber(match.totalScoreB)} pts)</span>
+    </div>
+    <div class="match-meta">${escapeHtml(match.decidedBy || "")}</div>
+  </article>`;
+}
+
+/**
+ * Renders the Analytics & Tournament screen.
+ */
+function renderAnalytics() {
+  const { elo, matrix, streaks, tournament } = getAnalytics();
+  const champ = tournament.champion;
+  const runner = tournament.runnerUp;
+
+  const eloRows = elo.ratings
+    .map(
+      (r, i) => `<tr>
+        <td><span class="rank-medal">${i + 1}</span></td>
+        <td><span class="bot-dot" style="--bot-color:${escapeHtml(r.color)}"></span><strong>${escapeHtml(r.name)}</strong></td>
+        <td>${escapeHtml(ratingBand(r.rating))}</td>
+        <td><strong>${formatNumber(r.rating, 1)}</strong></td>
+        <td>${formatNumber(r.peakRating, 1)}</td>
+        <td>${r.wins}-${r.draws}-${r.losses}</td>
+        <td>${formatNumber(r.averageScore, 1)}</td>
+        <td class="${r.averageMargin >= 0 ? "positive" : "negative"}">${r.averageMargin >= 0 ? "+" : ""}${formatNumber(r.averageMargin, 1)}</td>
+      </tr>`
+    )
+    .join("");
+
+  const streakRows = streaks
+    .map(
+      (s) => `<div class="streak-row">
+        <div><strong>${escapeHtml(s.name)}</strong></div>
+        <div>Win: ${s.longestWinStreak} &bull; Unbeaten: ${s.longestUnbeatenStreak} &bull; Current: ${s.currentStreakLength}${s.currentStreakType ? s.currentStreakType.charAt(0).toUpperCase() : ""}</div>
+        <div>Form: ${formPills(s.lastFive)} (${s.formPoints} pts)</div>
+      </div>`
+    )
+    .join("");
+
+  const heatmapHeaders = matrix.names
+    .map((name) => `<th>${escapeHtml(name.split(" ")[0])}</th>`)
+    .join("");
+
+  const heatmapBody = matrix.names
+    .map((rowName, i) => {
+      const cellsHtml = matrix.cells[i].map((cell) => heatCell(cell)).join("");
+      return `<tr>
+        <th>${escapeHtml(rowName.split(" ")[0])}</th>
+        ${cellsHtml}
+      </tr>`;
+    })
+    .join("");
+
+  const bracketRounds = tournament.rounds
+    .map(
+      (round) => `
+        <div class="bracket-round">
+          <h3>${escapeHtml(round.name)}</h3>
+          <div class="bracket-matches">
+            ${round.matches.map(matchCard).join("")}
+          </div>
+        </div>
+      `
+    )
+    .join("");
+
+  const upsetsList =
+    tournament.upsets && tournament.upsets.length > 0
+      ? tournament.upsets
+          .map(
+            (u) =>
+              `<li>${escapeHtml(u.round)}: <strong>${escapeHtml(u.winnerName)}</strong> ([${u.winnerSeed}]) defeated <strong>${escapeHtml(u.loserName)}</strong> ([${u.loserSeed}])</li>`
+          )
+          .join("")
+      : "<li>No upsets recorded.</li>";
+
+  screenEl.innerHTML = `
+    <div class="panel panel-pad" style="margin-bottom:20px;">
+      <div class="section-title">Analytics & tournament</div>
+      <div class="section-subtitle">Elo K=24 start 1500 over 150 chronological duels on 10 seeds + seeded single-elimination bracket, best-of-5 series</div>
+    </div>
+
+    <div class="panel panel-pad champion-banner" style="margin-bottom:20px;">
+      <div class="two-col" style="align-items:center;">
+        <div>
+          <div class="section-subtitle">Tournament Champion</div>
+          <div class="section-title" style="font-size:28px;margin:4px 0;">[${champ.seed}] ${escapeHtml(champ.name)}</div>
+          <div>Band: <strong>${escapeHtml(champ.band)}</strong> &bull; Rating: <strong>${formatNumber(champ.rating, 1)}</strong></div>
+        </div>
+        <div>
+          <div>Runner-up: <strong>${runner ? `[${runner.seed}] ${escapeHtml(runner.name)}` : "None"}</strong></div>
+          <div style="margin-top:6px;" class="text-muted">Tournament stats: ${formatNumber(tournament.totalMatches)} matches (${formatNumber(tournament.totalDuels)} duels total across all series)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="two-col" style="margin-bottom:20px;">
+      <div class="panel panel-pad">
+        <div class="section-title" style="font-size:20px;margin-bottom:12px;">Elo Ratings &amp; Performance</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Bot</th>
+                <th>Band</th>
+                <th>Elo</th>
+                <th>Peak</th>
+                <th>W-D-L</th>
+                <th>Avg score</th>
+                <th>Avg margin</th>
+              </tr>
+            </thead>
+            <tbody>${eloRows}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel panel-pad">
+        <div class="section-title" style="font-size:20px;margin-bottom:12px;">Streaks &amp; Form</div>
+        <div class="streak-container">
+          ${streakRows}
+        </div>
+      </div>
+    </div>
+
+    <div class="panel panel-pad" style="margin-bottom:20px;">
+      <div class="section-title" style="font-size:20px;margin-bottom:12px;">Win Rate Heatmap Matrix</div>
+      <div class="table-wrap">
+        <table class="heatmap">
+          <thead>
+            <tr>
+              <th></th>
+              ${heatmapHeaders}
+            </tr>
+          </thead>
+          <tbody>
+            ${heatmapBody}
+          </tbody>
+        </table>
+      </div>
+      <div class="explanation" style="margin-top:10px;">Win rates and average margins across round-robin matchup matrix.</div>
+    </div>
+
+    <div class="panel panel-pad" style="margin-bottom:20px;">
+      <div class="section-title" style="font-size:20px;margin-bottom:12px;">Tournament Bracket (Single-Elimination)</div>
+      <div class="bracket">
+        ${bracketRounds}
+      </div>
+      <div style="margin-top:16px;">
+        <div class="section-subtitle">Notable Upsets</div>
+        <ul style="margin:6px 0 0 20px;padding:0;">
+          ${upsetsList}
+        </ul>
+      </div>
+    </div>
+
+    <div class="panel panel-pad export-row" style="display:flex;gap:12px;align-items:center;">
+      <button id="export-analytics" class="btn">Download analytics JSON</button>
+      <button id="export-tournament" class="btn">Download tournament JSON</button>
+    </div>
+  `;
+
+  document.querySelector("#export-analytics").addEventListener("click", () => {
+    downloadText("botarena-analytics.json", exportAnalyticsJson(state.bots, ANALYTICS_SEEDS));
+  });
+  document.querySelector("#export-tournament").addEventListener("click", () => {
+    downloadText("botarena-tournament.json", exportTournamentJson(state.bots));
+  });
+}
+
+/**
  * Main render router dispatching to the appropriate screen rendering function.
  */
 function render() {
@@ -789,6 +1065,7 @@ function render() {
   if (state.screen === "arena") renderArena();
   else if (state.screen === "replay") renderReplay();
   else if (state.screen === "leaderboard") renderLeaderboard();
+  else if (state.screen === "analytics") renderAnalytics();
   else if (state.screen === "compare") renderCompare();
   else renderDeveloper();
 }
@@ -813,6 +1090,9 @@ function applyShotPreset() {
     rebuildDuel(47);
   } else if (shot === "leaderboard") {
     state.screen = "leaderboard";
+    rebuildDuel(60);
+  } else if (shot === "analytics") {
+    state.screen = "analytics";
     rebuildDuel(60);
   } else if (shot === "compare") {
     state.screen = "compare";

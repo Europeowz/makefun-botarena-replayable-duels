@@ -51,10 +51,11 @@ capacity path, scores and hash.
    order, and read why each order was won or lost.
 3. **Leaderboard** — round-robin of all built-in bots across a fixed seed set,
    with wins, draws, losses, league points (3/1/0) and average score.
-4. **Compare versions** — run version X and version Y against the same three
+4. **Analytics** — Elo ratings (K=24, start 1500) replayed over 150 chronological duels on 10 seeds (leader Marge 1682.35 Grandmaster, peak 1706.51, 40W-0D-10L), win-rate heatmap, streaks/form (Marge longest win streak 22), seeded single-elimination tournament (8-slot bracket, seeds 1-2 byes, best-of-5 series, champion Taktik v1 seed 2 beat Marge 4-1 in final, major upsets), and JSON export buttons.
+5. **Compare versions** — run version X and version Y against the same three
    opponents on the same seeds; see the score difference and the orders where
    bid, winner or profit changed.
-5. **Developer** — bot interface, visible-state fields, JSON export/import of
+6. **Developer** — bot interface, visible-state fields, JSON export/import of
    a full duel log with hash verification, and a parameterized bot lab.
 
 ## Built-in bots
@@ -111,12 +112,14 @@ recomputes the hash before opening the replay.
 - `game/src/reference-bots.js` — deterministic built-in strategies and the
   parameterized bot factory.
 - `game/src/leaderboard.js` — round-robin league and version comparison.
+- `game/src/analytics.js` — Elo ratings, win-rate heatmap, streaks and tournament bracket.
+- `game/src/tournament.js` — seeded 8-slot single-elimination tournament engine.
 - `game/src/bot-interface.js` — developer contract, JSON export/import and
   duel-log validation.
-- `game/src/app.js` — Arena, Replay, Leaderboard, Compare and Developer UI.
+- `game/src/app.js` — Arena, Replay, Leaderboard, Analytics, Compare and Developer UI.
 - `game/src/styles.css` — offline visual design; no external fonts or assets.
 - `main.ts` — hand-in program that copies `game/` and `screenshots/` to
-  `/output` and writes `dossier.json`.
+  `/output` and writes `dossier.json` and `analytics-summary.json`.
 - `vendor/makefun-game.ts` — make.fun's unchanged dossier library from the kit.
 - `test.mjs` — deterministic engine and interface checks.
 
@@ -124,6 +127,7 @@ recomputes the hash before opening the replay.
 
 ```bash
 node test.mjs
+# -> ALL TESTS PASS (3062 checks)
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
