@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BotArena — Replayable Sealed-Bid Bot Duels</title>
+  <meta name="description" content="Watch autonomous bots duel over 30 sealed-bid delivery orders, replay every order from its seed, compare bot versions and export the full duel log as JSON.">
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand" aria-label="BotArena home">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div>
+          <div class="brand-name">BOTARENA</div>
+          <div class="brand-subtitle">sealed-bid delivery duels · deterministic replay</div>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="BotArena screens">
+        <button class="tab is-active" data-screen="arena" type="button">Arena</button>
+        <button class="tab" data-screen="replay" type="button">Replay</button>
+        <button class="tab" data-screen="leaderboard" type="button">Leaderboard</button>
+        <button class="tab" data-screen="compare" type="button">Compare versions</button>
+        <button class="tab" data-screen="developer" type="button">Developer</button>
+      </nav>
+      <div class="offline-pill" title="Static files only; the app makes no network requests">OFFLINE · NO NETWORK</div>
+    </header>
+
+    <main id="screen" class="screen" aria-live="polite"></main>
+
+    <footer class="rules-strip" aria-label="Duel rules summary">
+      <span><strong>30</strong> orders × 2 legs</span>
+      <span><strong>24</strong> capacity each leg</span>
+      <span>cost <strong>3</strong> / unit</span>
+      <span>valid bid: <strong>cost &lt; bid ≤ ceiling</strong></span>
+      <span>lowest valid bid wins</span>
+      <span>equal bids: <strong>seat A priority</strong></span>
+      <span>seats swap in leg 2</span>
+    </footer>
+  </div>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
