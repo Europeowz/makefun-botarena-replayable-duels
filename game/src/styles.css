@@ -1,3 +1,9 @@
+/* ==========================================================================
+   BotArena Stylesheet
+   Design system, layout containers, component styling, and responsive rules.
+   ========================================================================== */
+
+/* Root Design Tokens & Variables */
 :root {
   color-scheme: dark;
   --bg: #07111f;
@@ -20,6 +26,7 @@
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+/* Global Box Sizing & Resets */
 * { box-sizing: border-box; }
 
 html, body {
@@ -34,6 +41,7 @@ html, body {
 
 body { min-height: 100vh; }
 
+/* Form Controls & Focus States */
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
@@ -41,6 +49,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   outline-offset: 2px;
 }
 
+/* Application Shell Layout */
 .app-shell {
   width: min(1440px, 100%);
   min-height: 100vh;
@@ -51,6 +60,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   gap: 8px;
 }
 
+/* Top Navigation Bar & Branding */
 .topbar {
   display: flex;
   align-items: center;
@@ -78,6 +88,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .brand-name { font-size: 24px; line-height: 1; font-weight: 950; letter-spacing: 0.14em; }
 .brand-subtitle { margin-top: 5px; color: var(--muted); font-size: 12px; letter-spacing: 0.04em; }
 
+/* Navigation Tabs */
 .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .tab {
   border: 1px solid rgba(111, 195, 255, 0.22);
@@ -103,6 +114,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   letter-spacing: 0.12em;
 }
 
+/* Screens & Panels */
 .screen { flex: 1; min-height: 0; }
 .panel {
   border: 1px solid var(--line-soft);
@@ -112,6 +124,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .panel-pad { padding: 18px; }
 
+/* Duel Control Bar */
 .controls {
   display: grid;
   grid-template-columns: 1.15fr auto 1.15fr 0.72fr auto;
@@ -163,6 +176,7 @@ select, input[type="text"], input[type="number"], textarea {
 }
 .transport-btn:disabled, .ghost-btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
 
+/* Seed & Hash Information Strip */
 .seed-hash-strip {
   display: grid;
   grid-template-columns: 1fr 1.35fr 1fr;
@@ -180,6 +194,7 @@ select, input[type="text"], input[type="number"], textarea {
 .seed-card .value.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .seed-card .hint { margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 700; }
 
+/* Arena Layout & Bot Cards */
 .arena-grid {
   display: grid;
   grid-template-columns: minmax(250px, 1fr) minmax(330px, 1.18fr) minmax(250px, 1fr);
@@ -214,6 +229,7 @@ select, input[type="text"], input[type="number"], textarea {
 .bid-reveal .bid-note { color: var(--muted); margin-top: 6px; font-weight: 750; }
 .winner-glow { box-shadow: 0 0 0 2px rgba(255,207,92,0.72), 0 20px 55px rgba(255,207,92,0.13); }
 
+/* Central Order Card & Replay Controls */
 .order-card { padding: 12px 15px; text-align: center; }
 .order-kicker { color: var(--amber); font-size: 12px; font-weight: 950; letter-spacing: 0.18em; text-transform: uppercase; }
 .order-title { font-size: clamp(30px, 3.4vw, 44px); line-height: 1; font-weight: 950; margin-top: 8px; }
@@ -238,6 +254,7 @@ select, input[type="text"], input[type="number"], textarea {
 .progress-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--amber)); transition: width 220ms ease; }
 input[type="range"] { width: 100%; accent-color: var(--amber); margin-top: 10px; }
 
+/* Timeline Panel & Order Strip */
 .timeline-panel { margin-top: 10px; padding: 13px 16px; }
 .timeline-head { display: flex; justify-content: space-between; gap: 14px; align-items: center; margin-bottom: 12px; }
 .section-title { font-size: 20px; font-weight: 950; letter-spacing: 0.02em; }
@@ -256,6 +273,7 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin-top: 10px;
 .leg-labels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 9px; color: var(--muted); font-size: 12px; font-weight: 850; }
 .leg-labels span:last-child { text-align: right; }
 
+/* Leaderboard & Tables */
 .two-col { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 14px; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; min-width: 720px; }
@@ -272,6 +290,7 @@ tbody tr:hover { background: rgba(255,255,255,0.035); }
 .matrix-row strong { white-space: nowrap; }
 .matrix-row span { color: var(--muted); font-weight: 750; }
 
+/* Comparison Screen */
 .compare-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: stretch; margin-bottom: 14px; }
 .version-card { padding: 20px; }
 .version-card h2 { margin: 0; font-size: 38px; line-height: 1; }
@@ -288,6 +307,7 @@ tbody tr:hover { background: rgba(255,255,255,0.035); }
 .changed-row .cell { text-align: right; font-weight: 900; }
 .changed-row .cell span { display: block; color: var(--muted-2); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 2px; }
 
+/* Developer Lab Screen */
 .developer-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 14px; align-items: start; }
 .code-block {
   margin: 0; padding: 16px; border-radius: 18px; overflow-x: auto;
@@ -308,6 +328,7 @@ textarea.log-box { min-height: 230px; resize: vertical; font-family: ui-monospac
 .lab-grid .wide { grid-column: 1 / -1; }
 .range-value { color: var(--amber); font-weight: 950; }
 
+/* Rules Strip Banner */
 .rules-strip {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px;
   padding: 11px 14px; border-radius: 18px;
@@ -316,6 +337,7 @@ textarea.log-box { min-height: 230px; resize: vertical; font-family: ui-monospac
 }
 .rules-strip strong { color: var(--text); }
 
+/* Responsive Media Queries */
 @media (max-width: 1080px) {
   .topbar { align-items: flex-start; flex-direction: column; }
   .controls, .arena-grid, .two-col, .developer-grid, .compare-grid { grid-template-columns: 1fr; }

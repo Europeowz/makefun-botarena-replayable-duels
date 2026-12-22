@@ -1,8 +1,11 @@
-// bot-interface.js — developer contract, duel-log export and duel-log import.
+// bot-interface.js — developer contract, duel-log export, and duel-log import.
 // A bot is a JavaScript object with bid(visibleState) -> integer bid | null.
 
 import { hashDuelLog, ORDERS_PER_DUEL, STARTING_CAPACITY } from "./duel-engine.js";
 
+/**
+ * Example definition of a valid bot implementing the bot interface contract.
+ */
 export const BOT_INTERFACE_EXAMPLE = `export const myBot = {
   id: "my-bot",
   name: "My Bot",
@@ -16,6 +19,9 @@ export const BOT_INTERFACE_EXAMPLE = `export const myBot = {
   },
 };`;
 
+/**
+ * Metadata descriptions for fields available in the bot's visible state.
+ */
 export const VISIBLE_STATE_FIELDS = [
   ["seed", "The duel seed, as text."],
   ["leg", "1 or 2. The same orders are replayed with seats swapped."],
@@ -30,6 +36,10 @@ export const VISIBLE_STATE_FIELDS = [
   ["ownScore", "Your score so far in this leg."],
 ];
 
+/**
+ * Validates and wraps a user-provided bot object with standard defaults.
+ * Throws an error if the bot object lacks required properties or methods.
+ */
 export function defineBot(bot) {
   if (!bot || typeof bot !== "object") throw new Error("A bot must be an object.");
   if (!bot.id || !bot.name) throw new Error("A bot needs id and name.");
@@ -37,6 +47,9 @@ export function defineBot(bot) {
   return Object.freeze({ version: "custom", color: "#ffffff", tagline: "Custom bot", ...bot });
 }
 
+/**
+ * Serializes a duel record object into a formatted JSON string.
+ */
 export function exportDuelLogJson(duel) {
   return JSON.stringify(
     {
@@ -61,10 +74,16 @@ export function exportDuelLogJson(duel) {
   );
 }
 
+/**
+ * Internal assertion helper for duel log validation.
+ */
 function require(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+/**
+ * Validates the structure, integrity, and cryptographic hash of a duel log object.
+ */
 export function validateDuelLog(log) {
   require(log && typeof log === "object", "Duel log must be a JSON object.");
   require(log.format === "botarena-duel-log/v1", "Expected format botarena-duel-log/v1.");
@@ -85,6 +104,9 @@ export function validateDuelLog(log) {
   return true;
 }
 
+/**
+ * Parses a JSON string into a validated duel log object with flattened turns and default rules if needed.
+ */
 export function importDuelLogJson(text) {
   let parsed;
   try {
@@ -105,6 +127,9 @@ export function importDuelLogJson(text) {
   };
 }
 
+/**
+ * Generates a standardized safe filename for exporting a duel log.
+ */
 export function duelLogFilename(duel) {
   const safe = (value) => String(value).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return `botarena-${safe(duel.botAName)}-vs-${safe(duel.botBName)}-seed-${safe(duel.seed)}-${duel.hash}.json`;

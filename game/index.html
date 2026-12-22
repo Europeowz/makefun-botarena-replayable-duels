@@ -1,14 +1,18 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <!-- Character encoding and responsive viewport setup -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BotArena — Replayable Sealed-Bid Bot Duels</title>
   <meta name="description" content="Watch autonomous bots duel over 30 sealed-bid delivery orders, replay every order from its seed, compare bot versions and export the full duel log as JSON.">
+  <!-- Stylesheet reference -->
   <link rel="stylesheet" href="./src/styles.css">
 </head>
 <body>
+  <!-- Root application shell container -->
   <div class="app-shell">
+    <!-- Top navigation bar with brand, screen tabs, and offline status indicator -->
     <header class="topbar">
       <div class="brand" aria-label="BotArena home">
         <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -27,8 +31,10 @@
       <div class="offline-pill" title="Static files only; the app makes no network requests">OFFLINE · NO NETWORK</div>
     </header>
 
+    <!-- Main dynamic screen viewport -->
     <main id="screen" class="screen" aria-live="polite"></main>
 
+    <!-- Bottom rules summary banner -->
     <footer class="rules-strip" aria-label="Duel rules summary">
       <span><strong>30</strong> orders × 2 legs</span>
       <span><strong>24</strong> capacity each leg</span>
@@ -39,6 +45,7 @@
       <span>seats swap in leg 2</span>
     </footer>
   </div>
+  <!-- Application entry point module script -->
   <script type="module" src="./src/app.js"></script>
 </body>
 </html>

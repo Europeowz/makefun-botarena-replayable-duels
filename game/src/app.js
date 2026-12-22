@@ -1,5 +1,5 @@
-// app.js — BotArena screens: arena, replay, leaderboard, version comparison, developer page.
-// All results come from duel-engine.js; screenshot presets only choose a real engine state.
+// app.js — BotArena frontend application handling screens (arena, replay, leaderboard, version comparison, developer page).
+// All simulation results come from duel-engine.js; screenshot presets load a specific engine state.
 
 import { runDuel, snapshotAtCursor, duelOutcomeText, STARTING_CAPACITY } from "./duel-engine.js";
 import { referenceBots, findBot, makeParameterizedBot } from "./reference-bots.js";
@@ -12,9 +12,15 @@ import {
   duelLogFilename,
 } from "./bot-interface.js";
 
+// DOM element references
 const screenEl = document.querySelector("#screen");
 const tabEls = [...document.querySelectorAll(".tab")];
 
+/**
+ * Global application state representing current bots, selected screen, active duel,
+ * timeline cursor, playback timer, comparison targets, leaderboard/comparison caches,
+ * and developer/lab parameters.
+ */
 const state = {
   bots: [...referenceBots],
   screen: "arena",
@@ -40,6 +46,11 @@ const state = {
   customReserve: 3,
 };
 
+/**
+ * Escapes HTML special characters to prevent injection when rendering dynamic text.
+ * @param {any} value - Value to escape
+ * @returns {string} Escaped HTML string
+ */
 function escapeHtml(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -49,6 +60,12 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+/**
+ * Formats a number with locale-appropriate thousand separators and fixed decimal places.
+ * @param {number} value - Number to format
+ * @param {number} [digits=0] - Decimal digits
+ * @returns {string} Formatted number string
+ */
 function formatNumber(value, digits = 0) {
   return Number(value).toLocaleString("en-US", {
     minimumFractionDigits: digits,
@@ -56,6 +73,12 @@ function formatNumber(value, digits = 0) {
   });
 }
 
+/**
+ * Retrieves bot metadata by ID, providing fallback structure for imported logs.
+ * @param {string} id - Bot identifier
+ * @param {string} [fallbackName] - Fallback name
+ * @returns {Object} Bot metadata object
+ */
 function botMeta(id, fallbackName) {
   return (
     state.bots.find((bot) => bot.id === id) ?? {
@@ -68,10 +91,18 @@ function botMeta(id, fallbackName) {
   );
 }
 
+/**
+ * Returns the active Bot A and Bot B instances based on state IDs.
+ * @returns {Object[]} Array containing [botA, botB]
+ */
 function currentBots() {
   return [findBot(state.bots, state.botAId), findBot(state.bots, state.botBId)];
 }
 
+/**
+ * Rebuilds the current duel simulation using active bots, seed, and cursor position.
+ * @param {number} [cursor=0] - Timeline cursor position
+ */
 function rebuildDuel(cursor = 0) {
   const [botA, botB] = currentBots();
   state.duel = runDuel(botA, botB, state.seed);
@@ -79,12 +110,19 @@ function rebuildDuel(cursor = 0) {
   state.logText = exportDuelLogJson(state.duel);
 }
 
+/**
+ * Stops ongoing automated step playback.
+ */
 function stopPlaying() {
   state.playing = false;
   if (state.timer) window.clearInterval(state.timer);
   state.timer = null;
 }
 
+/**
+ * Switches the active application screen and updates navigation tabs.
+ * @param {string} screen - Screen identifier ("arena", "replay", "leaderboard", "compare", "developer")
+ */
 function setScreen(screen) {
   stopPlaying();
   state.screen = screen;
@@ -92,6 +130,11 @@ function setScreen(screen) {
   render();
 }
 
+/**
+ * Generates HTML option elements for bot selection dropdowns.
+ * @param {string} selectedId - Currently selected bot ID
+ * @returns {string} HTML options string
+ */
 function botOptions(selectedId) {
   return state.bots
     .map(
@@ -101,6 +144,12 @@ function botOptions(selectedId) {
     .join("");
 }
 
+/**
+ * Generates the duel setup controls header HTML.
+ * @param {Object} [options] - Options object
+ * @param {boolean} [options.replay=false] - Whether in replay mode
+ * @returns {string} HTML string
+ */
 function duelControls({ replay = false } = {}) {
   return `
     <section class="panel controls" aria-label="Duel setup">
@@ -121,6 +170,11 @@ function duelControls({ replay = false } = {}) {
     </section>`;
 }
 
+/**
+ * Generates the seed, hash, and progress information strip HTML.
+ * @param {Object} snapshot - Duel snapshot at current cursor
+ * @returns {string} HTML string
+ */
 function seedHashStrip(snapshot) {
   const duel = state.duel;
   return `
@@ -143,16 +197,34 @@ function seedHashStrip(snapshot) {
     </section>`;
 }
 
+/**
+ * Determines whether a bot is currently in Seat A or Seat B for a given snapshot.
+ * @param {string} botId - Bot identifier
+ * @param {Object} snapshot - Duel snapshot
+ * @returns {string} Seat label ("A" or "B")
+ */
 function seatForBot(botId, snapshot) {
   const turn = snapshot.currentTurn ?? snapshot.nextTurn;
   if (!turn) return botId === state.duel.botAId ? "A" : "B";
   return turn.seatAId === botId ? "A" : "B";
 }
 
+/**
+ * Retrieves a bot's bid for the current turn in the snapshot.
+ * @param {string} botId - Bot identifier
+ * @param {Object} snapshot - Duel snapshot
+ * @returns {Object|null} Bid object or null
+ */
 function bidForBot(botId, snapshot) {
   return snapshot.currentTurn?.bids.find((bid) => bid.botId === botId) ?? null;
 }
 
+/**
+ * Renders an individual bot status card HTML.
+ * @param {Object} bot - Bot metadata
+ * @param {Object} snapshot - Duel snapshot
+ * @returns {string} HTML string
+ */
 function botCard(bot, snapshot) {
   const duel = state.duel;
   const seat = seatForBot(bot.id, snapshot);
@@ -200,6 +272,13 @@ function botCard(bot, snapshot) {
     </article>`;
 }
 
+/**
+ * Renders the central order card and playback controls HTML.
+ * @param {Object} snapshot - Duel snapshot
+ * @param {Object} [options] - Options object
+ * @param {boolean} [options.replay=false] - Whether in replay mode
+ * @returns {string} HTML string
+ */
 function orderCard(snapshot, { replay = false } = {}) {
   const turn = snapshot.currentTurn ?? snapshot.nextTurn;
   const order = turn?.order ?? state.duel.orders[29];
@@ -239,6 +318,11 @@ function orderCard(snapshot, { replay = false } = {}) {
     </article>`;
 }
 
+/**
+ * Renders the 60-order duel timeline strip HTML.
+ * @param {Object} snapshot - Duel snapshot
+ * @returns {string} HTML string
+ */
 function timeline(snapshot) {
   const cells = state.duel.turns
     .map((turn, index) => {
@@ -273,6 +357,9 @@ function timeline(snapshot) {
     </section>`;
 }
 
+/**
+ * Renders the Arena screen.
+ */
 function renderArena() {
   const snapshot = snapshotAtCursor(state.duel, state.cursor);
   const botA = botMeta(state.duel.botAId, state.duel.botAName);
@@ -289,6 +376,9 @@ function renderArena() {
   bindDuelControls();
 }
 
+/**
+ * Renders the Replay screen with detailed bid audit table.
+ */
 function renderReplay() {
   const snapshot = snapshotAtCursor(state.duel, state.cursor);
   const botA = botMeta(state.duel.botAId, state.duel.botAName);
@@ -330,6 +420,10 @@ function renderReplay() {
   bindDuelControls();
 }
 
+/**
+ * Computes or retrieves cached round-robin leaderboard results.
+ * @returns {Object} Leaderboard results object
+ */
 function getLeaderboard() {
   const key = state.bots.map((bot) => bot.id).join("|");
   if (state.leaderboardCacheKey !== key) {
@@ -339,6 +433,9 @@ function getLeaderboard() {
   return state.leaderboard;
 }
 
+/**
+ * Renders the Round-robin Leaderboard screen.
+ */
 function renderLeaderboard() {
   const league = getLeaderboard();
   const rows = league.table
@@ -385,6 +482,10 @@ function renderLeaderboard() {
     </section>`;
 }
 
+/**
+ * Computes or retrieves cached bot version comparison results.
+ * @returns {Object} Comparison results object
+ */
 function getComparison() {
   const key = `${state.compareXId}|${state.compareYId}|${state.bots.map((bot) => bot.id).join("|")}`;
   if (state.compareCacheKey !== key) {
@@ -396,6 +497,12 @@ function getComparison() {
   return state.comparison;
 }
 
+/**
+ * Renders an individual version summary card HTML.
+ * @param {Object} summary - Version summary metrics
+ * @param {string} label - Card label ("Version X" or "Version Y")
+ * @returns {string} HTML string
+ */
 function versionCard(summary, label) {
   const bot = botMeta(summary.botId, summary.name);
   return `
@@ -412,6 +519,9 @@ function versionCard(summary, label) {
     </article>`;
 }
 
+/**
+ * Renders the Version Comparison screen.
+ */
 function renderCompare() {
   const comparison = getComparison();
   const opponentRows = comparison.versionX.byOpponent
@@ -491,6 +601,9 @@ function renderCompare() {
   });
 }
 
+/**
+ * Renders the Developer & Bot Lab screen.
+ */
 function renderDeveloper() {
   const fields = VISIBLE_STATE_FIELDS.map(
     ([name, description]) => `<div class="field-row"><code>${escapeHtml(name)}</code><span>${escapeHtml(description)}</span></div>`,
@@ -598,6 +711,9 @@ function renderDeveloper() {
   });
 }
 
+/**
+ * Binds event listeners for duel controls, transport buttons, timeline cells, and cursor range.
+ */
 function bindDuelControls() {
   document.querySelector("#bot-a").addEventListener("change", (event) => {
     state.botAId = event.target.value;
@@ -665,6 +781,9 @@ function bindDuelControls() {
   });
 }
 
+/**
+ * Main render router dispatching to the appropriate screen rendering function.
+ */
 function render() {
   if (!state.duel) rebuildDuel(state.cursor);
   if (state.screen === "arena") renderArena();
@@ -674,6 +793,9 @@ function render() {
   else renderDeveloper();
 }
 
+/**
+ * Applies URL query parameters for screenshot presets (e.g. ?shot=arena).
+ */
 function applyShotPreset() {
   const params = new URLSearchParams(window.location.search);
   const shot = params.get("shot");
@@ -706,6 +828,7 @@ function applyShotPreset() {
   tabEls.forEach((tab) => tab.classList.toggle("is-active", tab.dataset.screen === state.screen));
 }
 
+// Initialize tab click handlers, screenshot presets, and initial render
 tabEls.forEach((tab) => tab.addEventListener("click", () => setScreen(tab.dataset.screen)));
 applyShotPreset();
 render();

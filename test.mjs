@@ -1,4 +1,9 @@
-// test.mjs — deterministic BotArena engine, bots, league, comparison and log checks.
+// ============================================================================
+// BotArena Comprehensive Test Suite
+// Validates deterministic duel execution, bot strategies, league standings,
+// version comparison metrics, and JSON serialization integrity (2305 checks).
+// ============================================================================
+
 import assert from "node:assert/strict";
 import {
   generateOrders,
@@ -23,6 +28,9 @@ function equal(actual, expected, message) {
   assert.equal(actual, expected, message);
 }
 
+// ----------------------------------------------------------------------------
+// 1. Order Generation & Determinism Tests
+// ----------------------------------------------------------------------------
 for (const seed of ["1", "42", "2026", "botarena", "77777"]) {
   const orders = generateOrders(seed);
   equal(orders.length, ORDERS_PER_DUEL, `seed ${seed} has 30 orders`);
@@ -35,6 +43,9 @@ for (const seed of ["1", "42", "2026", "botarena", "77777"]) {
   equal(JSON.stringify(generateOrders(seed)), JSON.stringify(orders), "order generation deterministic");
 }
 
+// ----------------------------------------------------------------------------
+// 2. Bid Validation Rules Tests
+// ----------------------------------------------------------------------------
 const sampleOrder = { index: 0, size: 4, ceiling: 20, cost: 12, lowestValidBid: 13 };
 equal(validateBid(null, sampleOrder, 24).reason, "pass", "null passes");
 equal(validateBid(12, sampleOrder, 24).valid, false, "bid at cost invalid");
@@ -44,6 +55,9 @@ equal(validateBid(21, sampleOrder, 24).valid, false, "above ceiling invalid");
 equal(validateBid(13.5, sampleOrder, 24).valid, false, "non-integer invalid");
 equal(validateBid(13, sampleOrder, 3).valid, false, "over-capacity invalid");
 
+// ----------------------------------------------------------------------------
+// 3. Duel Simulation & Leg Replay Invariants
+// ----------------------------------------------------------------------------
 const sprint = findBot(referenceBots, "sprint-v2");
 const taktik = findBot(referenceBots, "taktik-v2");
 const duel = runDuel(sprint, taktik, "42");
@@ -97,6 +111,10 @@ for (const leg of duel.legs) {
 
 equal(duel.totals[sprint.id], duel.legs[0].score[sprint.id] + duel.legs[1].score[sprint.id], "total sprint");
 equal(duel.totals[taktik.id], duel.legs[0].score[taktik.id] + duel.legs[1].score[taktik.id], "total taktik");
+
+// ----------------------------------------------------------------------------
+// 4. Timeline Snapshot & Cursor Inspection Tests
+// ----------------------------------------------------------------------------
 for (const cursor of [0, 1, 18, 30, 31, 47, 60]) {
   const snapshot = snapshotAtCursor(duel, cursor);
   equal(snapshot.cursor, cursor, "snapshot cursor");
@@ -106,6 +124,9 @@ for (const cursor of [0, 1, 18, 30, 31, 47, 60]) {
 equal(snapshotAtCursor(duel, 60).finished, true, "cursor 60 finished");
 equal(snapshotAtCursor(duel, 60).totalScore[sprint.id], duel.totals[sprint.id], "snapshot final total");
 
+// ----------------------------------------------------------------------------
+// 5. Reference Bot Robustness Tests
+// ----------------------------------------------------------------------------
 for (const bot of referenceBots) {
   const mirror = runDuel(bot, findBot(referenceBots, "marge"), "2026");
   check(mirror.hash.length === 12, `${bot.name} produces a duel hash`);
@@ -116,6 +137,9 @@ for (const bot of referenceBots) {
   }
 }
 
+// ----------------------------------------------------------------------------
+// 6. Round-Robin League Standings Tests
+// ----------------------------------------------------------------------------
 const league = runRoundRobin(referenceBots, ["11", "42", "2026"]);
 equal(league.table.length, referenceBots.length, "league includes every bot");
 equal(league.duels, 45, "6 bots × 15 pairs × 3 seeds");
@@ -126,6 +150,9 @@ for (const row of league.table) {
   check(row.averageScore > 0, "average score positive");
 }
 
+// ----------------------------------------------------------------------------
+// 7. Bot Version Comparison Tests
+// ----------------------------------------------------------------------------
 const comparison = compareBotVersions(findBot(referenceBots, "taktik-v1"), taktik, referenceBots, ["42", "2026"]);
 equal(comparison.opponents.length, 3, "comparison uses three opponents");
 equal(comparison.versionX.played, 6, "version X played 3 opponents × 2 seeds");
@@ -136,6 +163,9 @@ for (const change of comparison.changedOrders) {
   check(change.xBid !== change.yBid || change.xWon !== change.yWon || change.xProfit !== change.yProfit, "changed order really changed");
 }
 
+// ----------------------------------------------------------------------------
+// 8. JSON Serialization & Validation Tests
+// ----------------------------------------------------------------------------
 const exported = exportDuelLogJson(duel);
 const imported = importDuelLogJson(exported);
 equal(imported.hash, duel.hash, "imported log hash matches");
@@ -146,11 +176,17 @@ checks += 1;
 assert.throws(() => importDuelLogJson("not json"), /JSON parse failed/);
 checks += 1;
 
+// ----------------------------------------------------------------------------
+// 9. Custom Parameterized Bot Tests
+// ----------------------------------------------------------------------------
 const custom = makeParameterizedBot({ name: "Ada 1", aggression: 80, margin: 30, reserve: 2 });
 const customDuel = runDuel(custom, sprint, "42");
 check(customDuel.hash.length === 12, "custom bot duel hash");
 equal(runDuel(custom, sprint, "42").hash, customDuel.hash, "custom bot deterministic");
 
+// ----------------------------------------------------------------------------
+// 10. Test Completion Summary
+// ----------------------------------------------------------------------------
 console.log(`ALL TESTS PASS — ${checks} checks`);
 console.log(`seed 42 Sprint v2 vs Taktik v2: ${duel.totals[sprint.id]}–${duel.totals[taktik.id]}, hash ${duel.hash}`);
 console.log(`league leader (test seeds): ${league.table[0].name}, ${league.table[0].leaguePoints} points`);
